@@ -171,6 +171,11 @@ docker-compose.override.yaml
 **/CLAUDE.local.md
 **/.claude/*
 !/.claude/launch.json
+# <OUR_PRODUCT_NAME> fork: our agentic SDLC config is committed (docs/core-changes.md, CC-002).
+!/.claude/settings.json
+!/.claude/agents/
+!/.claude/skills/
+!/.claude/hooks/
 .cursorrules
 
 # Planning files (local only)

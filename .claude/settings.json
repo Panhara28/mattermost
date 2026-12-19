@@ -1,0 +1,154 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(git switch *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git fetch upstream *)",
+      "Bash(go build *)",
+      "Bash(go vet *)",
+      "Bash(go test *)",
+      "Bash(go list *)",
+      "Bash(gofmt *)",
+      "Bash(goimports *)",
+      "Bash(golangci-lint *)",
+      "Bash(gosec *)",
+      "Bash(govulncheck *)",
+      "Bash(make setup-go-work *)",
+      "Bash(make vet *)",
+      "Bash(make golangci-lint *)",
+      "Bash(make check-style *)",
+      "Bash(make test-server-quick *)",
+      "Bash(make i18n-extract *)",
+      "Bash(make i18n-verify *)",
+      "Bash(make start-docker *)",
+      "Bash(make stop-docker *)",
+      "Bash(make -C plugins/*)",
+      "Bash(npm run check *)",
+      "Bash(npm run check-types *)",
+      "Bash(npm run test *)",
+      "Bash(npm run build *)",
+      "Bash(npm run i18n-extract *)",
+      "Bash(npm audit *)",
+      "Bash(gitleaks *)",
+      "Bash(semgrep *)",
+      "Bash(trivy *)",
+      "Bash(hadolint *)",
+      "Bash(actionlint *)",
+      "Bash(shellcheck *)",
+      "Bash(helm lint *)",
+      "Bash(helm template *)",
+      "Bash(docker compose config *)",
+      "Bash(.github/scripts/license-guard.sh *)"
+    ],
+    "ask": [
+      "Bash(docker build *)",
+      "Bash(docker run *)",
+      "Bash(gh pr create *)",
+      "Bash(git push *)",
+      "Bash(git merge *)",
+      "Bash(npx *)",
+      "Bash(npm install *)",
+      "Bash(npm i *)",
+      "Bash(npm ci *)",
+      "Bash(go get *)",
+      "Bash(go install *)",
+      "Bash(go mod *)",
+      "Bash(make modules-tidy *)",
+      "Bash(make new-migration *)",
+      "Bash(make run *)",
+      "Bash(make run-server *)",
+      "Bash(make test-server *)",
+      "Bash(make clean-docker *)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./**/.env)",
+      "Read(./**/.env.*)",
+      "Read(./secrets/**)",
+      "Read(./**/*.pem)",
+      "Read(./**/*.key)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(./server/enterprise/**)",
+      "Read(./LICENSE.enterprise)",
+      "Read(./docs/develop/integrate/plugins/source-available-license/**)",
+      "Read(../enterprise/**)",
+      "Read(**/server/enterprise/**)",
+      "Read(**/LICENSE.enterprise)",
+      "Edit(./server/enterprise/**)",
+      "Edit(./LICENSE.enterprise)",
+      "Edit(./LICENSE.txt)",
+      "Edit(./NOTICE.txt)",
+      "Edit(./server/channels/utils/license*.go)",
+      "Edit(./server/public/model/license.go)",
+      "Edit(./server/channels/app/platform/license.go)",
+      "Edit(./server/einterfaces/license.go)",
+      "Bash(ssh *)",
+      "Bash(scp *)",
+      "Bash(rsync *)",
+      "Bash(docker push *)",
+      "Bash(docker system prune *)",
+      "Bash(terraform apply *)",
+      "Bash(terraform destroy *)",
+      "Bash(kubectl delete *)",
+      "Bash(kubectl apply *)",
+      "Bash(helm install *)",
+      "Bash(helm upgrade *)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git push origin main *)",
+      "Bash(git push upstream *)",
+      "Bash(gh pr merge *)",
+      "Bash(sudo *)",
+      "Bash(go mod tidy *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-bash.sh\""
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Grep|Glob|Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-files.sh\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-on-edit.sh\""
+          }
+        ]
+      },
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/audit-log.sh\""
+          }
+        ]
+      }
+    ]
+  }
+}

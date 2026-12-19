@@ -1,38 +1,49 @@
-<!-- Summary and Release Note are required. Include Ticket Link and Screenshots as needed. -->
+## Summary
+<!-- What does this change and why? Name the ticket (e.g. P1-02) from docs/plans/. -->
 
-#### Summary
-<!-- What does this PR do? Include QA steps if not covered in the ticket. -->
+Ticket:
 
-#### Ticket Link
-<!--
-Fixes: https://github.com/mattermost/mattermost/issues/XXX
-Fixes: https://mattermost.atlassian.net/browse/MM-XXX
--->
+## Type
+- [ ] Feature (ticket)
+- [ ] Bug fix
+- [ ] Hotfix
+- [ ] Upstream sync (`chore/upstream-sync-*`)
+- [ ] Refactor / chore
+- [ ] CI/CD / infrastructure
 
-#### Screenshots
-<!-- Include screenshots or GIFs for UI changes. -->
+## Approach
+- [ ] Plugin (`plugins/...`)
+- [ ] Service (`services/...`)
+- [ ] Core change, recorded in `docs/core-changes.md` and `CHANGES.md`:
+
+## Test evidence
+<!-- Paste the test-runner report table. Mark failures already in docs/baseline-tests.md as KNOWN. -->
+
+| Check | Result | Notes |
+|-------|--------|-------|
+|       |        |       |
+
+## Security review
+<!-- Paste the security-reviewer verdict and findings table. -->
+Verdict: PASS / PASS WITH NOTES / BLOCK
+
+## Deployment notes
+- [ ] New config settings / plugin settings (defaults documented, feature **off by default**):
+- [ ] Database migration:
+- [ ] Manual steps (plugin upload, secrets, IdP setup):
+- [ ] Rollback plan:
+
+## Definition of Done
+- [ ] Acceptance criteria met
+- [ ] Unit, integration and e2e tests added or updated, and all pass
+- [ ] Lint, vet, type checks and builds are clean
+- [ ] No open HIGH or CRITICAL security findings
+- [ ] Behind our own feature flag, off by default; admin actions write audit events
+- [ ] Docs updated if behavior changed
+- [ ] No new user-facing "Mattermost" branding
+- [ ] No enterprise-licensed code was read or copied, and no license check was touched
 
 #### Release Note
-<!--
-Write a release note if this PR includes any of:
-* API or config changes.
-* Schema migrations (added/dropped tables or columns, index changes, column type changes).
-* User-visible behavior changes (UI, CLI, websocket).
-* Deprecations, breaking changes, or compatibility notes.
-
-The release-note block must always be present. Use past tense. Write NONE if none of the above apply. Newlines are stripped.
-If a docs page documents the change, add it on its own line starting with "Docs:" so the changelog links it.
-
-Example:
-```release-note
-Added new API endpoints POST /api/v4/foo and GET /api/v4/foo/:foo_id.
-Docs: https://docs.mattermost.com/administration-guide/manage/admin/foo
-```
-
 ```release-note
 NONE
-```
--->
-```release-note
-
 ```
