@@ -93,10 +93,9 @@ ifneq ($(wildcard channels/imports/imports.go),)
 	IGNORE := $(shell rm -f channels/imports/imports.go)
 endif
 
-# Source available, already included with enterprise but also available during development.
-ifeq ($(BUILD_NUMBER),dev)
-	BUILD_TAGS += sourceavailable
-endif
+# <OUR_PRODUCT_NAME> fork, CC-001 (docs/core-changes.md): upstream adds the "sourceavailable" build tag to
+# dev builds here, which compiles source-available code from server/enterprise/. We never do.
+# OURFORK_NO_SOURCEAVAILABLE (marker checked by .github/scripts/license-guard.sh)
 
 # Webapp
 BUILD_WEBAPP_DIR ?= ../webapp

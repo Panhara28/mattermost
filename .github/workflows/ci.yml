@@ -1,0 +1,137 @@
+# CI for our fork: Go server (build, lint, race tests of changed packages), our plugins and services, webapp.
+# Upstream's own workflows (server-ci.yml, webapp-ci.yml, ...) are disabled in the repo settings: they need
+# Mattermost's secrets and infrastructure. See docs/core-changes.md, CC-004.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Detect changed areas
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      server: ${{ steps.diff.outputs.server }}
+      webapp: ${{ steps.diff.outputs.webapp }}
+      ours: ${{ steps.diff.outputs.ours }}
+      packages: ${{ steps.diff.outputs.packages }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          # The PR's commit, not its merge with the base.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref || 'main' }}
+        run: |
+          git fetch --no-tags origin "$BASE_REF"
+          if [ "${{ github.event_name }}" = "push" ]; then base="HEAD~1"; else base="origin/$BASE_REF"; fi
+          files="$(git diff --name-only "$base...HEAD")"
+          has() { grep -Eq "$1" <<< "$files" && echo true || echo false; }
+          echo "server=$(has '^server/')" >> "$GITHUB_OUTPUT"
+          echo "webapp=$(has '^webapp/')" >> "$GITHUB_OUTPUT"
+          echo "ours=$(has '^(plugins|services)/')" >> "$GITHUB_OUTPUT"
+          # Go packages under server/ with changed .go files (never the enterprise directory).
+          pkgs="$(grep -E '^server/.*\.go$' <<< "$files" | grep -Ev '^server/(enterprise|public)/' \
+            | xargs -r -n1 dirname | sort -u | sed 's|^server/|./|' | tr '\n' ' ')"
+          echo "packages=$pkgs" >> "$GITHUB_OUTPUT"
+
+  server:
+    name: Server build, lint, tests
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Build
+        working-directory: server
+        run: make setup-go-work && go build ./...
+      - name: Lint
+        working-directory: server
+        run: make golangci-lint
+      - name: Start test services
+        working-directory: server
+        run: make start-docker
+      - name: Race tests of changed packages
+        if: needs.changes.outputs.packages != ''
+        working-directory: server
+        env:
+          PACKAGES: ${{ needs.changes.outputs.packages }}
+        run: |
+          # shellcheck disable=SC2086
+          go test -race -timeout 40m $PACKAGES
+
+  ours:
+    name: Our plugins and services
+    needs: changes
+    if: needs.changes.outputs.ours == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
+        with:
+          go-version-file: server/go.mod
+          cache: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version-file: .nvmrc
+      - name: Plugins (check-style, test, dist)
+        run: |
+          for mk in plugins/*/Makefile; do
+            [ -f "$mk" ] || continue
+            make -C "$(dirname "$mk")" check-style test dist
+          done
+      - name: Services (vet, race tests)
+        run: |
+          for mod in services/*/go.mod; do
+            [ -f "$mod" ] || continue
+            (cd "$(dirname "$mod")" && go vet ./... && go test -race ./...)
+          done
+
+  webapp:
+    name: Webapp lint, types, tests
+    needs: changes
+    if: needs.changes.outputs.webapp == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: webapp
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: webapp/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm run check-types
+      - run: npm run test

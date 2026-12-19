@@ -1,0 +1,5 @@
+# Read by ripgrep (and so by Claude Code's Grep and Glob tools), not by git.
+# Clean room: enterprise-licensed code must never be searched or read. See CLAUDE.md rule 9.
+/server/enterprise/
+/LICENSE.enterprise
+/docs/develop/integrate/plugins/source-available-license/
