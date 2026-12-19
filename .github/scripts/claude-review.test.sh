@@ -175,7 +175,7 @@ jq -r '.[] | select(.required) | .path' "$files" | LC_ALL=C sort > "$tmp/require
 check "required: exactly the files under the required folders, minus the exceptions" cmp -s "$tmp/required" <(printf '%s\n' .claude/settings.json \
   .github/scripts/s.sh .github/workflows/w.yml server/channels/db/migrations/m.sql "server/channels/app/[b] c.ts" server/channels/app/a.ts \
   webapp/channels/src/page.tsx services/demo/b.go webapp/platform/l.ts webapp/channels/src/images/logo.svg deploy/d.yml \
-  plugins/demo/i.svg plugins/demo/server/c.go)
+  plugins/demo/i.svg plugins/demo/server/c.go | LC_ALL=C sort)
 required() { jq -e --arg path "$1" 'any(.[]; .path == $path and .required)' "$files" > /dev/null; }
 exempt() { jq -e --arg path "$1" 'any(.[]; .path == $path and (.required | not))' "$files" > /dev/null; }
 check "webapp/channels/src: required" required webapp/channels/src/page.tsx
@@ -288,7 +288,7 @@ attempt() { # attempt: commits the working tree, runs prepare, and goes back
 mkdir lib && git mv server/channels/app lib/api && ln -s ../../lib/api server/channels/app && git mv deploy lib/deploy && ln -s lib/deploy deploy
 attempt
 check "directories turned into links: fails" [ "$code" -ne 0 ]
-check "directories turned into links: names them" has 'submodules: ["server/channels/app","deploy"]' log
+check "directories turned into links: names them" has 'submodules: ["deploy","server/channels/app"]' log
 mkdir -p lib && git mv webapp lib/webapp && ln -s lib/webapp webapp
 attempt
 check "a link above a required path: fails" [ "$code" -ne 0 ]
