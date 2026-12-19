@@ -34,36 +34,57 @@ jobs:
       # PRs scan only their own commits and pushes only the new commits; the weekly run scans all
       # history. .gitleaksignore lists findings already in upstream history (fingerprints only, no
       # secret values): it was generated with this exact image, so keep the pin and the file in step.
-      - name: Secrets (gitleaks)
+      # The commit to compare with: the PR's base, or the previous tip of main for a push. Empty for
+      # the weekly run, which scans everything and reports without failing (docs/security-debt.md).
+      - name: Base commit
+        id: base
         env:
           EVENT: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          base=""
+          if [ "$EVENT" = "pull_request" ]; then
+            base="$PR_BASE"
+          elif [ "$EVENT" = "push" ] && [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            base="$PUSH_BEFORE"
+          fi
+          if [ -n "$base" ] && ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "::error::Base commit $base is not in the checkout"; exit 1
+          fi
+          echo "sha=$base" >> "$GITHUB_OUTPUT"
+          echo "Comparing with: ${base:-nothing (full scan, report only)}"
+
+      - name: Secrets (gitleaks)
+        env:
+          BASE: ${{ steps.base.outputs.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          range=""
-          if [ "$EVENT" = "pull_request" ]; then
-            range="$PR_BASE..$HEAD_SHA"
-          elif [ "$EVENT" = "push" ] && [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then
-            range="$PUSH_BEFORE..$HEAD_SHA"
-          fi
+          range="${BASE:+$BASE..$HEAD_SHA}"
           echo "Scanning: ${range:-all history}"
           docker run --rm -v "$PWD:/repo" \
             ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
             detect --source=/repo --redact --no-banner --exit-code 1 \
             ${range:+--log-opts="$range"}
 
+      # With a base commit, semgrep fails only on findings the change adds (--baseline-commit);
+      # the weekly full scan reports without failing.
       - name: SAST (semgrep)
+        env:
+          BASE: ${{ steps.base.outputs.sha }}
         run: |
-          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:latest \
-            semgrep scan --config p/golang --config p/react --config p/owasp-top-ten --error --quiet \
-            --exclude server/enterprise --exclude e2e-tests --exclude docs
+          docker run --rm -v "$PWD:/src" -w /src -e BASE semgrep/semgrep:latest sh -c '
+            git config --global --add safe.directory /src
+            semgrep scan --config p/golang --config p/react --config p/owasp-top-ten --quiet \
+              --exclude server/enterprise --exclude e2e-tests --exclude docs \
+              ${BASE:+--error --baseline-commit "$BASE"}'
 
+      # trivy, govulncheck and npm audit fail only on findings the change adds; the weekly run lists
+      # every finding without failing. See .github/scripts/scan-new-findings.sh.
       - name: Dependencies, IaC and Dockerfiles (trivy)
-        run: |
-          docker run --rm -v "$PWD:/src" aquasec/trivy:latest fs \
-            --scanners vuln,misconfig --severity HIGH,CRITICAL \
-            --ignore-unfixed --exit-code 1 /src
+        env:
+          BASE: ${{ steps.base.outputs.sha }}
+        run: .github/scripts/scan-new-findings.sh trivy "$BASE"
 
       - uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
         with:
@@ -76,21 +97,16 @@ jobs:
             (cd "$(dirname "$mod")" && "$(go env GOPATH)/bin/gosec" -quiet -severity high ./...)
           done
       - name: Go vulnerabilities (govulncheck)
-        run: |
-          go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
-          (cd server && "$(go env GOPATH)/bin/govulncheck" ./...)
-          for mod in $(find plugins services -name go.mod -not -path '*/node_modules/*' 2>/dev/null); do
-            (cd "$(dirname "$mod")" && "$(go env GOPATH)/bin/govulncheck" ./...)
-          done
+        env:
+          BASE: ${{ steps.base.outputs.sha }}
+        run: .github/scripts/scan-new-findings.sh govulncheck "$BASE"
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
           node-version-file: .nvmrc
       - name: Node vulnerabilities (npm audit)
-        run: |
-          (cd webapp && npm audit --omit=dev --audit-level=high)
-          for lock in $(find plugins -name package-lock.json -not -path '*/node_modules/*' 2>/dev/null); do
-            (cd "$(dirname "$lock")" && npm audit --omit=dev --audit-level=high)
-          done
+        env:
+          BASE: ${{ steps.base.outputs.sha }}
+        run: .github/scripts/scan-new-findings.sh npm-audit "$BASE"
 
   # Fails the PR if it brings enterprise-licensed code, imports or license bypasses into our work.
   license-guard:
