@@ -29,12 +29,29 @@ jobs:
           # The PR's commit, not its merge with the base: changing the base doesn't run this job
           # again with a new merge. main requires PRs to be up to date, so the commit includes main.
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0   # full history so gitleaks can scan all commits
+          fetch-depth: 0   # full history: gitleaks needs the base commit (PRs) and all commits (weekly)
 
+      # PRs scan only their own commits and pushes only the new commits; the weekly run scans all
+      # history. .gitleaksignore lists findings already in upstream history (fingerprints only, no
+      # secret values): it was generated with this exact image, so keep the pin and the file in step.
       - name: Secrets (gitleaks)
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest \
-            detect --source=/repo --redact --no-banner --exit-code 1
+          range=""
+          if [ "$EVENT" = "pull_request" ]; then
+            range="$PR_BASE..$HEAD_SHA"
+          elif [ "$EVENT" = "push" ] && [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            range="$PUSH_BEFORE..$HEAD_SHA"
+          fi
+          echo "Scanning: ${range:-all history}"
+          docker run --rm -v "$PWD:/repo" \
+            ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            detect --source=/repo --redact --no-banner --exit-code 1 \
+            ${range:+--log-opts="$range"}
 
       - name: SAST (semgrep)
         run: |
